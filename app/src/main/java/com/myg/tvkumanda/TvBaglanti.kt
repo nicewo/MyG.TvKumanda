@@ -25,9 +25,55 @@ class TvBaglanti(private val ctx: Context, private val hid: Hid, private val dur
         if (hid.wifiCanli() || !mesgul.compareAndSet(false, true)) return
         Thread({
             try { kur() }
-            catch (e: Exception) { Log.w(Hid.TAG, "wifi kurulum", e); kapat(); durum(e.message ?: "Bağlanamadı"); olmadi() }
+            catch (e: Exception) { hata(e) }
             finally { mesgul.set(false) }
         }, "tv-kur").start()
+    }
+
+    private fun hata(e: Exception) { Log.w(Hid.TAG, "wifi kurulum", e); kopar(); durum(e.message ?: "Bağlanamadı"); olmadi() }
+
+    private val gucte = AtomicBoolean(false)
+    @Volatile private var iptal = 0
+
+    /** Güç tuşu (Wi-Fi): TV açıksa aç/kapat, uyuyorsa ağdan uyandırır. */
+    fun guc() {
+        if (!gucte.compareAndSet(false, true)) return
+        val no = iptal
+        Thread({
+            var kilit = false
+            try {
+                // Açılıştaki bağlantı denemesi sürüyorsa bitmesini bekle
+                while (no == iptal && !kilit) { kilit = mesgul.compareAndSet(false, true); if (!kilit) Thread.sleep(200) }
+                if (kilit) gucIsle(no)
+            }
+            catch (e: Exception) { hata(e) }
+            finally { if (kilit) mesgul.set(false); gucte.set(false) }
+        }, "tv-guc").start()
+    }
+
+    private fun gucIsle(no: Int) {
+        val ip = ayar.getString("ip", null)
+        // Ölü soket canlı görünebilir; karar TV'nin ADB portuna göre verilir
+        if (ip != null && acik(ip)) {
+            if (hid.wifiCanli()) { hid.medya(0x30); Thread.sleep(80); hid.medya(0); return }
+        } else {
+            val mac = ayar.getString("mac", null)?.let { Uyandir.macCoz(it) }
+            if (ip == null || mac == null) { durum("Önce TV açıkken bir kez bağlan"); return }
+            durum("TV uyandırılıyor…")
+            val son = System.nanoTime() + TimeUnit.SECONDS.toNanos(40)
+            while (true) {
+                if (no != iptal) return
+                val bas = System.nanoTime()
+                Uyandir.gonder(mac, ip)
+                if (acik(ip)) break
+                if (System.nanoTime() >= son) { durum("TV uyanmadı: fişi ve ağ bekleme ayarını kontrol et"); return }
+                Thread.sleep((3000 - TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - bas)).coerceAtLeast(0))
+            }
+        }
+        if (no != iptal) return
+        kur()
+        // Power (0x30) değil: açık TV'yi kapatırdı
+        if (no == iptal) adb?.shell("input keyevent KEYCODE_WAKEUP") else kopar()
     }
 
     private fun kur() {
@@ -64,6 +110,11 @@ class TvBaglanti(private val ctx: Context, private val hid: Hid, private val dur
         }
         hid.wifiBaglan(ip, hazir.find(cikti)!!.groupValues[1].toInt(), anahtar)
         ayar.edit().putString("ip", ip).apply()
+        // Uyandırma (Wake-on-LAN) için MAC; okunamazsa eski kayıt kalır
+        runCatching {
+            Uyandir.arayuzMac(a.shell("ip addr").output, ip)?.takeIf { Uyandir.macCoz(it) != null }
+                ?: a.shell("cat /sys/class/net/eth0/address").output.trim().takeIf { Uyandir.macCoz(it) != null }
+        }.getOrNull()?.let { ayar.edit().putString("mac", it).apply() }
         // TV'de kurulu uygulamalar kısayol satırını doldurur
         runCatching { a.shell("cmd package query-activities --brief -a android.intent.action.MAIN -c android.intent.category.LEANBACK_LAUNCHER").output.lines().map { it.trim() }.filter { Regex("[A-Za-z0-9_.]+/[A-Za-z0-9_.$]+").matches(it) }.toSet() }
             .getOrNull()?.takeIf { it.isNotEmpty() && it != ayar.getStringSet("uyg", null) }?.let { ayar.edit().putStringSet("uyg", it).apply(); uygulamalar() }
@@ -92,7 +143,10 @@ class TvBaglanti(private val ctx: Context, private val hid: Hid, private val dur
         return try { f.get(6, TimeUnit.SECONDS).ifEmpty { null } } catch (e: Exception) { null } finally { runCatching { nsd.stopServiceDiscovery(d) } }
     }
 
-    fun kapat() { hid.wifiKapat(); val a = adb; adb = null; if (a != null) Thread { runCatching { a.close() } }.start() }
+    /** Bağlantıyı kapatır ve süren uyandırma döngüsünü durdurur. */
+    fun kapat() { iptal++; kopar() }
+
+    private fun kopar() { hid.wifiKapat(); val a = adb; adb = null; if (a != null) Thread { runCatching { a.close() } }.start() }
 
     companion object { const val ADB = 5555; const val CIKIS = 3 }
 }

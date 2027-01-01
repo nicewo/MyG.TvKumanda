@@ -196,7 +196,7 @@ class MainActivity : Activity(), SensorEventListener, Yuzey.Isler {
             addView(LinearLayout(context).apply { gravity = Gravity.CENTER_VERTICAL; addView(nokta, LinearLayout.LayoutParams(dp(8), dp(8)).apply { marginEnd = dp(7) }); addView(durum) }) }, LinearLayout.LayoutParams(0, -1, 1f))
         addView(Tus(context, Simge.AYAR, "Ayarlar", 0) { if (!it) ayarlar() }, LinearLayout.LayoutParams(dp(44), dp(44)))
         // Yanlışlıkla kapanmasın diye basılı tutulur
-        val kapa = Runnable { kok.tikla(true); hid.medya(0x30); ui.postDelayed({ hid.medya(0) }, 80) }
+        val kapa = Runnable { kok.tikla(true); if (btMod) { hid.medya(0x30); ui.postDelayed({ hid.medya(0) }, 80) } else tv.guc() }
         addView(Tus(context, Simge.GUC, "Televizyonu aç kapat, basılı tut", 0xFF7A2A22.toInt(), simgeBoy = 22) { if (it) { t0Guc = SystemClock.uptimeMillis(); ui.postDelayed(kapa, 450) } else { ui.removeCallbacks(kapa); if (SystemClock.uptimeMillis() - t0Guc < 450) mesaj("Aç/kapat için basılı tut") } }, LinearLayout.LayoutParams(dp(44), dp(44)).apply { marginStart = dp(8) })
     }
     private var t0Guc = 0L

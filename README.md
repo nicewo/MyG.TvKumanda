@@ -17,6 +17,11 @@ Android telefonu Vestel Android TV için kumanda, hava faresi ve jiroskoplu oyun
 - TV eşleşmiş telefondan gelen HID bağlantısını reddederse (`Reject unexpected incoming HID Connection`) `tvbagla` bir kez TV'ye kurulup çalıştırılır:
   `adb shell am instrument -w --no-hidden-api-checks -e mac TELEFON_BT_MAC com.myg.tvbagla/.Bagla`
 
+## Uyuyan TV'yi açma (Wake-on-LAN)
+Wi-Fi modunda aç/kapat tuşu basılı tutulduğunda TV uykudaysa ağdan uyandırma paketi gönderilir (TV Ethernet ile bağlı olmalı). Önce TV açıkken bir kez bağlanmak gerekir; MAC adresi o sırada kaydedilir.
+- TV'nin Wake-on-LAN / ağ beklemesi desteği olmalı ve ayarlardan açık olmalı.
+- Fişten çekili TV açılmaz.
+
 ## Derleme
 `kur.ps1` derler ve kablosuz ADB'deki telefona kurar.
 Gecikme ölçümü: `am start -n com.myg.tvkumanda/.MainActivity --es test olc` + TV'de `getevent -lt`.

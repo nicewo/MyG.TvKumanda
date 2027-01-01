@@ -4,7 +4,7 @@ Android telefonu Vestel Android TV için kumanda, hava faresi ve jiroskoplu oyun
 
 - **Kumanda:** yön halkası, ses, oynatma, TV'deki uygulamalara kısayollar. Aç/kapat tuşuna basılı tutulur.
 - **TV'ye yaz:** telefonda yazılan, TV'deki kutuya anında geçer (Türkçe harfler dahil). TV'de yazı alanı açılınca klavye kendiliğinden gelir.
-- **Fare:** dokunmatik yüzey (iki parmak kaydırma, basılı tutup sürükleme) ve hava faresi.
+- **Fare:** dokunmatik yüzey (iki parmak kaydırma, basılı tutup sürükleme) ve hava faresi. Yüzeyin sağ kenarındaki şeritte tek parmakla (başparmak) sayfa kaydırılır: parmak aşağı, sayfa aşağı; hızlı bırakınca kısa süre kaymaya devam eder. Ayarlardan kapatılabilir.
 - **Oyun:** yarış (direksiyon, analog gaz/fren) ve çift çubuklu kol.
 - **Paylaş > TV'de aç:** telefondaki bağlantı TV'de MYG Orbit'te açılır.
 

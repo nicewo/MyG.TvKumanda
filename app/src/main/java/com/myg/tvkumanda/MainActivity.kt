@@ -318,13 +318,13 @@ class MainActivity : Activity(), SensorEventListener, Yuzey.Isler {
     private fun yaziKapat() { val y = yazi ?: return; yazi = null; yaziOto = false; getSystemService(InputMethodManager::class.java).hideSoftInputFromWindow(kok.windowToken, 0); kok.removeView(y) }
 
     // --- ayarlar ---
-    private fun ayarOku() { dokunma.hiz = ayar.getInt("dokunma", 100); hava.hiz = ayar.getInt("hava", 100); teker.aci = ayar.getInt("aci", 45); titresim = ayar.getBoolean("titresim", true) }
+    private fun ayarOku() { dokunma.hiz = ayar.getInt("dokunma", 100); hava.hiz = ayar.getInt("hava", 100); teker.aci = ayar.getInt("aci", 45); titresim = ayar.getBoolean("titresim", true); serit = ayar.getBoolean("serit", true) }
     private fun ayarlar() = alttan("Ayarlar") { d ->
         fun kaydir(ad: String, anahtar: String, en: Int, cok: Int, ilk: Int, ek: String) { val y = TextView(context).apply { setTextColor(Color.WHITE); textSize = 15f }; fun yaz(n: Int) { y.text = "$ad: $ek$n".let { if (ek.isEmpty()) "$it°" else it } }; yaz(ilk); addView(y, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(12) })
             addView(SeekBar(context).apply { max = cok - en; progress = ilk - en; progressTintList = android.content.res.ColorStateList.valueOf(MAVI); thumbTintList = progressTintList; contentDescription = ad; setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener { override fun onProgressChanged(s: SeekBar, n: Int, b: Boolean) { yaz(n + en); ayar.edit().putInt(anahtar, n + en).apply(); ayarOku(); direksiyon?.aci = teker.aci }; override fun onStartTrackingTouch(s: SeekBar) {}; override fun onStopTrackingTouch(s: SeekBar) {} }) }, LinearLayout.LayoutParams(-1, dp(36))) }
         fun anahtar(ad: String, k: String) = addView(@Suppress("DEPRECATION") Switch(context).apply { text = ad; textSize = 15f; setTextColor(Color.WHITE); isChecked = ayar.getBoolean(k, true); setOnCheckedChangeListener { _, b -> ayar.edit().putBoolean(k, b).apply(); ayarOku() } }, LinearLayout.LayoutParams(-1, dp(46)))
         kaydir("Dokunmatik hızı", "dokunma", 30, 250, dokunma.hiz, "%"); kaydir("Hava faresi hızı", "hava", 30, 250, hava.hiz, "%"); kaydir("Direksiyonun tam kırıldığı açı", "aci", 20, 90, teker.aci, "")
-        anahtar("TV'de yazı kutusu açılınca klavyeyi aç", "otoYazi"); anahtar("Telefonun ses tuşları TV'yi ayarlasın", "sesTusu"); anahtar("Tuşlarda titreşim", "titresim")
+        anahtar("TV'de yazı kutusu açılınca klavyeyi aç", "otoYazi"); anahtar("Telefonun ses tuşları TV'yi ayarlasın", "sesTusu"); anahtar("Tuşlarda titreşim", "titresim"); anahtar("Sağda kaydırma şeridi", "serit")
         addView(satirYazi("Güncelleme denetle", "Kurulu sürüm 1.0.${Guncelleyici.kurulu(this@MainActivity)}") { d.dismiss(); Guncelleyici.denetle(this@MainActivity, true) })
     }
     private fun alttan(baslik: String, doldur: LinearLayout.(Dialog) -> Unit) {

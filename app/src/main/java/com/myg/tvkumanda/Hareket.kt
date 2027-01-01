@@ -2,6 +2,34 @@ package com.myg.tvkumanda
 
 import kotlin.math.*
 
+/** Kaydırma şeridi hesabı; uzaklık dp, süre ms. Parmak aşağı giderse adım eksi (sayfa aşağı). */
+class Kaydirma {
+    private var birikim = 0f; private var v = 0f; private var sure = 0L
+    var kayiyor = false; private set
+
+    fun basla() { birikim = 0f; v = 0f; dur() }
+    fun dur() { kayiyor = false }
+    /** Sürüklemede parmağın [dy] hareketi → teker adımı. */
+    fun surukle(dy: Float, dt: Long): Int {
+        val anlik = dy / max(1L, dt); v = if (v == 0f) anlik else v * .4f + anlik * .6f
+        return ekle(dy)
+    }
+    /** Parmak kalktı; [bekleme] son hareketten beri geçen süre. Kayma başlarsa true. */
+    fun birak(bekleme: Long): Boolean { sure = 0; kayiyor = bekleme < 80 && abs(v) >= .4f; return kayiyor }
+    /** Bırakıldıktan sonraki kayma: yavaşlar, en çok 800 ms sürer. */
+    fun kay(dt: Long): Int {
+        if (!kayiyor) return 0
+        val d = dt.coerceIn(0L, 800 - sure); sure += d; val n = ekle(v * d); v *= exp(-d / 250f)
+        if (sure >= 800 || abs(v) < .1f) kayiyor = false
+        return n
+    }
+    private fun ekle(dy: Float): Int {
+        birikim += dy * (1 + (abs(v) - .3f) / .6f).coerceIn(1f, 3f)
+        val n = (birikim / ADIM).toInt(); birikim -= n * ADIM; return -n
+    }
+    companion object { const val ADIM = 18f }
+}
+
 /** Jiroskop ve dokunma hesapları; ekrandan bağımsızdır. */
 class Hareket {
     /** Yüzde: 30..250. */

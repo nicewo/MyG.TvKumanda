@@ -4,6 +4,8 @@ import android.annotation.SuppressLint
 import android.content.Context
 import android.graphics.*
 import android.graphics.drawable.GradientDrawable
+import android.os.Build
+import android.os.SystemClock
 import android.view.*
 import kotlin.math.*
 
@@ -17,6 +19,8 @@ fun karis(a: Int, b: Int, t: Float): Int {
 }
 /** Ayarlardan kapatılabilir. */
 var titresim = true
+/** Dokunmatik yüzeyin sağındaki kaydırma şeridi. */
+var serit = true
 fun View.tikla(guclu: Boolean = false) { if (titresim) performHapticFeedback(if (guclu) HapticFeedbackConstants.LONG_PRESS else HapticFeedbackConstants.KEYBOARD_TAP) }
 
 enum class Simge { GUC, GERI, EV, MENU, SES_AC, SES_KIS, SESSIZ, OYNAT, GERI_SAR, ILERI_SAR, KLAVYE, KUMANDA, DOKUN, KOL, AYAR, SIL, ENTER, HAVA, KAPAT, ORTALA, TAMAM }
@@ -114,9 +118,36 @@ class Yuzey(c: Context, private val h: Hareket, private val is_: Isler) : View(c
     interface Isler { fun tasi(dx: Float, dy: Float); fun teker(n: Int); fun tik(); fun surukle(b: Boolean); fun geri() }
     private val p = Paint(Paint.ANTI_ALIAS_FLAG); private var sx = 0f; private var sy = 0f; private var t0 = 0L; private var st = 0L; private var yol = 0f; private var cok = 0; private var ty = 0f; private var tut = false
     private val parmak = ArrayList<PointF>(); private val uzun = Runnable { if (cok == 1 && yol < dp(8)) { tut = true; tikla(true); is_.surukle(true); invalidate() } }
+    private val kay = Kaydirma(); private var seritte = false; private var sid = -1; private var ky = 0f; private var kt = 0L
+    private val kayma = object : Runnable { override fun run() { val t = SystemClock.uptimeMillis(); adim(kay.kay(t - kt)); kt = t; if (kay.kayiyor) postOnAnimation(this) } }
     init { contentDescription = "Dokunmatik yüzey" }
+    private fun adim(n: Int) { if (n == 0) return; if (titresim) performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK); is_.teker(n) }
+    private fun kaymayiDurdur() { kay.dur(); removeCallbacks(kayma) }
+    /** İlk parmak şeride değdiyse, tüm parmaklar kalkana dek olaylar buraya gelir. */
+    private fun seritDokun(e: MotionEvent) {
+        val o = resources.displayMetrics.density
+        when (e.actionMasked) {
+            MotionEvent.ACTION_DOWN -> { sid = e.getPointerId(0); ky = e.y; kt = e.eventTime; kay.basla() }
+            MotionEvent.ACTION_POINTER_DOWN -> if (sid < 0) kaymayiDurdur()
+            MotionEvent.ACTION_MOVE -> { val i = e.findPointerIndex(sid); if (i >= 0) { val y = e.getY(i); adim(kay.surukle((y - ky) / o, e.eventTime - kt)); ky = y; kt = e.eventTime } }
+            MotionEvent.ACTION_UP, MotionEvent.ACTION_POINTER_UP -> if (e.getPointerId(e.actionIndex) == sid) { sid = -1
+                if (kay.birak(e.eventTime - kt)) { kt = SystemClock.uptimeMillis(); postOnAnimation(kayma) } }
+            MotionEvent.ACTION_CANCEL -> { sid = -1; kaymayiDurdur() }
+        }
+    }
+    /** Android'in kenardan geri hareketi şeritle çakışmasın (sistem en çok 200dp tanır). */
+    private fun geriHareketiDisla() {
+        if (Build.VERSION.SDK_INT < 29) return
+        val b = min(height, dp(200))
+        systemGestureExclusionRects = if (serit) listOf(Rect(width - dp(52), (height - b) / 2, width, (height + b) / 2)) else emptyList()
+    }
+    override fun onLayout(degisti: Boolean, l: Int, t: Int, r: Int, b: Int) { super.onLayout(degisti, l, t, r, b); geriHareketiDisla() }
+    /** Ayar penceresi kapanınca şerit yeniden çizilir. */
+    override fun onWindowFocusChanged(odak: Boolean) { super.onWindowFocusChanged(odak); geriHareketiDisla(); invalidate() }
     @SuppressLint("ClickableViewAccessibility")
     override fun onTouchEvent(e: MotionEvent): Boolean {
+        if (e.actionMasked == MotionEvent.ACTION_DOWN) { kaymayiDurdur(); seritte = serit && e.x >= width - dp(52) }
+        if (seritte) { parmak.clear(); seritDokun(e); invalidate(); return true }
         fun ort(y: Boolean): Float { var t = 0f; for (i in 0 until e.pointerCount) t += if (y) e.getY(i) else e.getX(i); return t / e.pointerCount }
         parmak.clear(); if (e.actionMasked != MotionEvent.ACTION_UP && e.actionMasked != MotionEvent.ACTION_CANCEL) for (i in 0 until e.pointerCount) parmak += PointF(e.getX(i), e.getY(i))
         when (e.actionMasked) {
@@ -132,15 +163,31 @@ class Yuzey(c: Context, private val h: Hareket, private val is_: Isler) : View(c
         }
         invalidate(); return true
     }
-    override fun onDetachedFromWindow() { removeCallbacks(uzun); if (tut) { tut = false; is_.surukle(false) }; super.onDetachedFromWindow() }
+    override fun onDetachedFromWindow() { kaymayiDurdur(); sid = -1; removeCallbacks(uzun); if (tut) { tut = false; is_.surukle(false) }; super.onDetachedFromWindow() }
+    private fun seritCiz(k: Canvas, o: Float) {
+        val w = width.toFloat(); val hh = height.toFloat(); val x0 = w - 52 * o; val cx = w - 26 * o; val basili = sid >= 0
+        p.style = Paint.Style.FILL
+        if (basili) { p.color = Color.WHITE; p.shader = LinearGradient(x0, 0f, w, 0f, 0x14FF7A1A, 0x73FF7A1A, Shader.TileMode.CLAMP); k.drawRoundRect(x0, 0f, w, hh, 24 * o, 24 * o, p); p.shader = null }
+        p.color = 0x33FFFFFF; k.drawRect(x0, 14 * o, x0 + o, hh - 14 * o, p)
+        p.style = Paint.Style.STROKE; p.strokeWidth = 2.4f * o; p.strokeCap = Paint.Cap.ROUND; p.color = if (basili) TURUNCU else SOLUK
+        val a = 8 * o; val ust = 22 * o; val alt = hh - 22 * o
+        k.drawLine(cx - a, ust + a / 2, cx, ust - a / 2, p); k.drawLine(cx, ust - a / 2, cx + a, ust + a / 2, p)
+        k.drawLine(cx - a, alt - a / 2, cx, alt + a / 2, p); k.drawLine(cx, alt + a / 2, cx + a, alt - a / 2, p)
+        for (i in -1..1) k.drawLine(cx - a, hh / 2 + i * 7 * o, cx + a, hh / 2 + i * 7 * o, p)
+        p.style = Paint.Style.FILL
+    }
     override fun onDraw(k: Canvas) { if (width < 8 || height < 8) return // ekran dönerken boy bir an sıfır olur
-       
+
         val w = width.toFloat(); val hh = height.toFloat(); val o = resources.displayMetrics.density; p.style = Paint.Style.FILL
         p.shader = LinearGradient(0f, 0f, 0f, hh, 0xFF1B2747.toInt(), 0xFF111A30.toInt(), Shader.TileMode.CLAMP); k.drawRoundRect(0f, 0f, w, hh, 24 * o, 24 * o, p); p.shader = null
-        p.color = 0x1FFFFFFF; val a = 26 * o; var y = a; while (y < hh - 8 * o) { var x = a; while (x < w - 8 * o) { k.drawCircle(x, y, o, p); x += a }; y += a }
+        val alan = if (serit) w - 52 * o else w // şerit dışındaki genişlik
+        p.color = 0x1FFFFFFF; val a = 26 * o; var y = a; while (y < hh - 8 * o) { var x = a; while (x < alan - 8 * o) { k.drawCircle(x, y, o, p); x += a }; y += a }
         for (f in parmak) { val r = (if (tut) 62 else 48) * o; p.shader = RadialGradient(f.x, f.y, r, if (tut) 0xB3FF7A1A.toInt() else 0xB31E90FF.toInt(), 0, Shader.TileMode.CLAMP); k.drawCircle(f.x, f.y, r, p); p.shader = null }
-        if (parmak.isEmpty()) { p.color = SOLUK; p.textAlign = Paint.Align.CENTER; p.textSize = 13.5f * o; val m = hh / 2 - 22 * o
-            for ((i, s) in listOf("Kaydır: imleci gezdir", "Dokun: tıkla   ·   Basılı tut: sürükle", "İki parmak: sayfayı kaydır").withIndex()) k.drawText(s, w / 2, m + i * 24 * o, p) }
+        if (parmak.isEmpty()) { p.color = SOLUK; p.textAlign = Paint.Align.CENTER; p.textSize = 13.5f * o
+            val yazilar = listOfNotNull("Kaydır: imleci gezdir", "Dokun: tıkla   ·   Basılı tut: sürükle", "İki parmak: sayfayı kaydır", if (serit) "Sağ kenar: sayfayı kaydır" else null)
+            val m = hh / 2 - (if (serit) 34 else 22) * o
+            for ((i, s) in yazilar.withIndex()) k.drawText(s, alan / 2, m + i * 24 * o, p) }
+        if (serit) seritCiz(k, o)
     }
 }
 

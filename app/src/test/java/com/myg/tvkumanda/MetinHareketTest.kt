@@ -19,6 +19,21 @@ class MetinHareketTest {
     @Test fun adres() {
         assertEquals("https://a.com/x?y=1", Metin.adres("Şuna bak: https://a.com/x?y=1.")); assertNull(Metin.adres("intent://x")); assertNull(Metin.adres(null)); assertNull(Metin.adres("javascript:alert(1)"))
     }
+    @Test fun kaydirma() {
+        val k = Kaydirma(); k.basla()
+        // küsurat birikir: yavaş 10 + 10 dp = bir adım; aşağı eksi, yukarı artı
+        assertEquals(0, k.surukle(10f, 100)); assertEquals(-1, k.surukle(10f, 100))
+        k.basla(); assertEquals(1, k.surukle(-20f, 200)); assertFalse(k.birak(10))
+        // hızlı sürüklemede en çok 3 kat: 60 dp → 180 dp → 10 adım
+        k.basla(); assertEquals(-10, k.surukle(60f, 1))
+        assertFalse(k.birak(200)); assertEquals(0, k.kay(16))
+        // kayma yavaşlayıp biter
+        k.basla(); k.surukle(32f, 16); assertTrue(k.birak(10))
+        val adimlar = ArrayList<Int>(); var ms = 0; while (k.kayiyor && ms < 2000) { adimlar += k.kay(16); ms += 16 }
+        assertFalse(k.kayiyor); assertTrue(ms <= 816); assertTrue(adimlar.all { it <= 0 })
+        assertTrue(adimlar.take(10).sum() < adimlar.drop(10).take(10).sum())
+        k.basla(); k.surukle(32f, 16); k.birak(10); k.dur(); assertEquals(0, k.kay(16))
+    }
     @Test fun hareket() {
         val h = Hareket(); h.hiz = 999; assertEquals(250, h.hiz); h.hiz = 1; assertEquals(30, h.hiz); h.hiz = 100; h.aci = 5; assertEquals(20, h.aci); h.aci = 45
         assertEquals(0f to 0f, h.hava(0.01f, -0.01f, .01f).let { it.first + 0f to it.second + 0f }); assertTrue(h.hava(-2f, 0f, .01f).first > 15)

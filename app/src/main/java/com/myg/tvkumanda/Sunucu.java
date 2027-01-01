@@ -19,7 +19,7 @@ public class Sunucu {
         if (anahtar.length < 16) throw new IllegalArgumentException("anahtar kisa");
         try (ServerSocket ss = new ServerSocket()) {
             ss.setReuseAddress(true); ss.bind(new InetSocketAddress(Integer.parseInt(a[0])));
-            System.out.println("HAZIR"); System.out.flush();
+            System.out.println("HAZIR " + ss.getLocalPort() + ";"); // port 0 istenir: her telefon kendi boş portunu alır System.out.flush();
             // Tek oturum: telefon kopunca alıcı da kapanır, açık port kalmaz
             ss.setSoTimeout(15000);
             try (Socket s = ss.accept()) { hizmet(s, anahtar, tanim); }

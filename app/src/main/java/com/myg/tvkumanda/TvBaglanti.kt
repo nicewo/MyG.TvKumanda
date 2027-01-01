@@ -43,23 +43,26 @@ class TvBaglanti(private val ctx: Context, private val hid: Hid, private val dur
         val a = Dadb.create(ip, ADB, AdbKeyPair.read(ozel, acikAnahtar), 3000, 60_000).also { adb = it }
 
         // Alıcı bu uygulamanın kendi APK'sinden çalışır; yalnızca sürüm değişince kopyalanır
-        val surum = ctx.packageManager.getPackageInfo(ctx.packageName, 0).lastUpdateTime
+        val bilgi = ctx.packageManager.getPackageInfo(ctx.packageName, 0)
+        // Yayın sürümünde dosya adı iki telefonda aynıdır, birbirininkini silip yeniden kopyalamazlar
+        val surum = if (bilgi.longVersionCode > 1) bilgi.longVersionCode else bilgi.lastUpdateTime
         val uzak = "/data/local/tmp/mygtv-$surum.apk"
         if (!a.shell("ls $uzak").output.trim().endsWith(".apk") || a.shell("ls $uzak").exitCode != 0) {
             durum("TV hazırlanıyor…")
             a.shell("rm -f /data/local/tmp/mygtv-*.apk /data/local/tmp/tvk.apk")
-            a.push(File(ctx.applicationInfo.sourceDir), uzak, 420 /* 0644 */, surum)
+            a.push(File(ctx.applicationInfo.sourceDir), uzak, 420 /* 0644 */, bilgi.lastUpdateTime)
         }
         val anahtar = ByteArray(16).also { SecureRandom().nextBytes(it) }.joinToString("") { "%02x".format(it) }
         val tanim = Hid.TANIM.joinToString("") { "%02x".format(it) }
-        val akis = a.openShell("CLASSPATH=$uzak exec app_process / com.myg.tvkumanda.Sunucu $PORT $anahtar $tanim 2>&1")
+        val akis = a.openShell("CLASSPATH=$uzak exec app_process / com.myg.tvkumanda.Sunucu 0 $anahtar $tanim 2>&1")
         val cikti = StringBuilder()
-        while ("HAZIR" !in cikti) {
+        val hazir = Regex("HAZIR (\\d+);")
+        while (!hazir.containsMatchIn(cikti)) {
             val p = akis.read()
             cikti.append(String(p.payload))
             check(p.id != CIKIS) { "TV alıcısı açılmadı: ${cikti.takeLast(120)}" }
         }
-        hid.wifiBaglan(ip, PORT, anahtar)
+        hid.wifiBaglan(ip, hazir.find(cikti)!!.groupValues[1].toInt(), anahtar)
         ayar.edit().putString("ip", ip).apply()
     }
 
@@ -88,5 +91,5 @@ class TvBaglanti(private val ctx: Context, private val hid: Hid, private val dur
 
     fun kapat() { hid.wifiKapat(); val a = adb; adb = null; if (a != null) Thread { runCatching { a.close() } }.start() }
 
-    companion object { const val ADB = 5555; const val PORT = 48790; const val CIKIS = 3 }
+    companion object { const val ADB = 5555; const val CIKIS = 3 }
 }

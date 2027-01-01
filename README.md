@@ -3,7 +3,7 @@
 Android telefonu Vestel Android TV için kumanda, hava faresi ve jiroskoplu oyun koluna çevirir.
 
 ## Yollar
-- **Wi-Fi (varsayılan):** Telefon, TV'ye ağ üzerinden ADB (5555) ile bağlanır, kendi APK'sindeki `Sunucu` sınıfını `app_process` ile başlatır. `Sunucu` `/dev/uhid` ile sanal klavye+fare+kol açar. Raporlar TCP 48790'dan, her oturumda yeni üretilen anahtarla gider. Ölçülen ek gecikme ort. 2-6 ms.
+- **Wi-Fi (varsayılan):** Telefon, TV'ye ağ üzerinden ADB (5555) ile bağlanır, kendi APK'sindeki `Sunucu` sınıfını `app_process` ile başlatır. `Sunucu` `/dev/uhid` ile sanal klavye+fare+kol açar. Raporlar her telefon için ayrı boş bir TCP portundan, her oturumda yeni üretilen anahtarla gider. Ölçülen ek gecikme ort. 2-6 ms.
 - **Bluetooth (yedek):** `BluetoothHidDevice`. Hat boşta 450 ms aralıklı sniff moduna geçtiği için tuşlar gecikir; uygulamadan engellenemiyor.
 
 ## Gerekenler

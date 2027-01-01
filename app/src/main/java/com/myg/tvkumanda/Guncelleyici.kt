@@ -41,6 +41,7 @@ fun adresUygun(adres: String): Boolean {
 /** GitHub Release'ten güncelleme: açılışta 6 saatte bir bakar, onayla indirir, özeti (sha256) doğrular, kurar. */
 object Guncelleyici {
     private val mesgul = AtomicBoolean(false)
+    private var acik = false
     private class Surum(val no: Int, val adres: String, val boyut: Long, val ozet: String?)
 
     fun kurulu(c: Context) = c.packageManager.getPackageInfo(c.packageName, 0).longVersionCode.toInt()
@@ -54,18 +55,22 @@ object Guncelleyici {
         Thread {
             try {
                 val s = sonSurum()
-                ayar.edit().putLong("son", simdi).apply()
                 if (s != null && guncellemeVarMi(s.no, kurulu)) a.runOnUiThread { sor(a, s) }
-                else if (elle) mesaj(a, "Uygulama güncel (1.0.$kurulu)")
+                else { ayar.edit().putLong("son", simdi).apply(); if (elle) mesaj(a, "Uygulama güncel (1.0.$kurulu)") }
             } catch (e: Exception) { if (elle) mesaj(a, "Denetlenemedi: ${e.message}") }
             finally { mesgul.set(false) }
         }.start()
     }
 
     private fun sor(a: Activity, s: Surum) {
-        if (a.isFinishing || a.isDestroyed) return
+        if (acik || a.isFinishing || a.isDestroyed) return
+        acik = true
         AlertDialog.Builder(a).setTitle("Yeni sürüm: 1.0.${s.no}").setMessage("İndirilip kurulsun mu? Uygulama kapanıp güncellenir.")
-            .setPositiveButton("Güncelle") { _, _ -> guncelle(a, s) }.setNegativeButton("Sonra", null).show()
+            .setPositiveButton("Güncelle") { _, _ -> guncelle(a, s) }
+            // "Sonra" ya da geri: 6 saat sonra yeniden sorar; cevaplanmadan kapanırsa ilk açılışta
+            .setNegativeButton("Sonra") { d, _ -> d.cancel() }
+            .setOnCancelListener { a.getSharedPreferences("guncelleme", 0).edit().putLong("son", System.currentTimeMillis()).apply() }
+            .setOnDismissListener { acik = false }.show()
     }
 
     private fun guncelle(a: Activity, s: Surum) {

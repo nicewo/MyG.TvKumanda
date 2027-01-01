@@ -32,7 +32,7 @@ class Hid(private val ctx: Context, private val durum: (String) -> Unit) {
         override fun onConnectionStateChanged(d: BluetoothDevice, state: Int) {
             bagli = if (state == BluetoothProfile.STATE_CONNECTED) d else null
             bildir(when (state) {
-                BluetoothProfile.STATE_CONNECTED -> "BAĞLI: ${d.name}"
+                BluetoothProfile.STATE_CONNECTED -> "Bluetooth ile bağlı"
                 BluetoothProfile.STATE_CONNECTING -> "Bağlanıyor: ${d.name}"
                 else -> "Bağlı değil"
             })
@@ -88,9 +88,12 @@ class Hid(private val ctx: Context, private val durum: (String) -> Unit) {
             val s = java.net.Socket().apply { tcpNoDelay = true; connect(java.net.InetSocketAddress(ip, port), 2000); soTimeout = 3000 }
             s.getOutputStream().write(anahtar.chunked(2).map { it.toInt(16).toByte() }.toByteArray())
             check(s.getInputStream().read() == 1) { "TV reddetti" }
-            sonYasam = SystemClock.elapsedRealtime(); soket = s; bildir("BAĞLI (Wi-Fi)"); gonderici.postDelayed(yasam, 1000)
+            sonYasam = SystemClock.elapsedRealtime(); soket = s; bildir("Wi-Fi ile bağlı"); gonderici.postDelayed(yasam, 1000); s.soTimeout = 0; dinle(s)
         } catch (e: Exception) { Log.w(TAG, "wifi", e); bildir("Wi-Fi bağlanamadı: ${e.message}") }
     }
+    /** TV'de yazı alanı açılıp kapanınca çağrılır. */
+    var tvKlavye: (Boolean) -> Unit = {}
+    private fun dinle(s: java.net.Socket) = Thread { runCatching { val g = s.getInputStream(); while (true) { val b = g.read(); if (b < 0) break; if (b == 0x10 || b == 0x11) tvKlavye(b == 0x11) } } }.apply { isDaemon = true }.start()
     private val yasam = object : Runnable { override fun run() { if (soket != null) { sonYasam = SystemClock.elapsedRealtime(); yaz(byteArrayOf(0)); gonderici.postDelayed(this, 1000) } } }
     private fun yaz(b: ByteArray) { try { soket?.getOutputStream()?.write(b) } catch (e: Exception) { wifiKapat(); bildir("Wi-Fi koptu") } }
     fun wifiKapat() { runCatching { soket?.close() }; soket = null; gonderici.removeCallbacks(yasam) }
@@ -103,11 +106,20 @@ class Hid(private val ctx: Context, private val durum: (String) -> Unit) {
         val d = bagli ?: return false
         return hid?.sendReport(d, id, ByteArray(v.size) { v[it].toByte() }) ?: false
     }
+    private fun komut(tur: Int, v: ByteArray): Boolean = soket != null && gonderici.post { yaz(byteArrayOf((v.size + 1).toByte(), tur.toByte()) + v) }
+    val wifi get() = soket != null
+    /** Wi-Fi'de her harf doğru gider. Bluetooth'ta yalnız klavye tuşları vardır, Türkçe harf en yakınına iner. */
+    fun metin(s: String) {
+        if (soket != null) { Metin.parcala(s).forEach { komut(0xF0, it) }; komut(0xF1, ByteArray(0)); return }
+        gonderici.post { for (h in s) { val (k, shift) = Metin.tus(h) ?: continue; gonder(1, if (shift) 2 else 0, 0, k, 0, 0, 0, 0, 0); SystemClock.sleep(14); gonder(1, 0, 0, 0, 0, 0, 0, 0, 0); SystemClock.sleep(14) } }
+    }
+    fun uygulama(ekran: String) = komut(0xF2, ekran.toByteArray(Charsets.US_ASCII))
+    fun adres(u: String): Boolean { if (soket == null) return false; Metin.parcala(u).forEach { komut(0xF3, it) }; return komut(0xF4, ByteArray(0)) }
     fun tus(kod: Int) = gonder(1, 0, 0, kod, 0, 0, 0, 0, 0)
     fun medya(kod: Int) = gonder(2, kod and 0xFF, kod shr 8)
     fun fare(dugme: Int, dx: Int, dy: Int, teker: Int = 0) =
         gonder(3, dugme, dx.coerceIn(-127, 127), dy.coerceIn(-127, 127), teker.coerceIn(-127, 127))
-    fun kol(k: Kol) = gonder(4, k.dugme and 0xFF, k.dugme shr 8, k.x, k.y, k.z, k.rz, k.gaz, k.fren, 0)
+    fun kol(k: Kol) = gonder(4, k.dugme and 0xFF, k.dugme shr 8, k.x, k.y, k.z, k.rz, k.gaz, k.fren, k.hat)
 
     // Hareketler kuyruklanmaz: aralık dolana kadar birikir, hep en güncel hal tek raporda gider.
     private var bx = 0; private var by = 0; private var bDugme = 0
@@ -163,4 +175,6 @@ class Hid(private val ctx: Context, private val durum: (String) -> Unit) {
 
 class Kol {
     var dugme = 0; var x = 128; var y = 128; var z = 128; var rz = 128; var gaz = 0; var fren = 0
+    /** Yön tuşu: 0 boş, 1 yukarı, saat yönünde 8'e kadar. */
+    var hat = 0
 }

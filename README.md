@@ -2,6 +2,12 @@
 
 Android telefonu Vestel Android TV için kumanda, hava faresi ve jiroskoplu oyun koluna çevirir.
 
+- **Kumanda:** yön halkası, ses, oynatma, TV'deki uygulamalara kısayollar. Aç/kapat tuşuna basılı tutulur.
+- **TV'ye yaz:** telefonda yazılan, TV'deki kutuya anında geçer (Türkçe harfler dahil). TV'de yazı alanı açılınca klavye kendiliğinden gelir.
+- **Fare:** dokunmatik yüzey (iki parmak kaydırma, basılı tutup sürükleme) ve hava faresi.
+- **Oyun:** yarış (direksiyon, analog gaz/fren) ve çift çubuklu kol.
+- **Paylaş > TV'de aç:** telefondaki bağlantı TV'de MYG Orbit'te açılır.
+
 ## Yollar
 - **Wi-Fi (varsayılan):** Telefon, TV'ye ağ üzerinden ADB (5555) ile bağlanır, kendi APK'sindeki `Sunucu` sınıfını `app_process` ile başlatır. `Sunucu` `/dev/uhid` ile sanal klavye+fare+kol açar. Raporlar her telefon için ayrı boş bir TCP portundan, her oturumda yeni üretilen anahtarla gider. Ölçülen ek gecikme ort. 2-6 ms.
 - **Bluetooth (yedek):** `BluetoothHidDevice`. Hat boşta 450 ms aralıklı sniff moduna geçtiği için tuşlar gecikir; uygulamadan engellenemiyor.
@@ -18,6 +24,7 @@ Gecikme ölçümü: `am start -n com.myg.tvkumanda/.MainActivity --es test olc` 
 `main`'e gönderilen her değişiklik GitHub Actions'ta derlenip imzalanır ve Release olarak yayınlanır; uygulama açılışta yeni sürümü sorar.
 
 ## Güvenlik
+- Yazılan metin günlüğe kaydedilmez. Türkçe harfler TV panosu üzerinden yapıştırılır, son parça panoda kalabilir.
 - TV'de ağ üzerinden hata ayıklama açık olduğunda yalnızca TV ekranında onayladığın cihazlar bağlanabilir. Tanımadığın cihazı onaylama, portu internete açma.
 - Alıcı yalnızca uygulama bağlıyken çalışır, her oturumda yeni rastgele anahtar ister. Trafik şifreli değildir; güvendiğin ev ağında kullan.
 - `tvtus`: TV'ye kurulan erişilebilirlik hizmeti; yalnızca EXIT (KEYCODE_TV) tuşunu ana ekrana çevirir, kayıt tutmaz, internet izni yoktur.

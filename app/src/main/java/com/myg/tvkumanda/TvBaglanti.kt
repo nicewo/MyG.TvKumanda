@@ -16,7 +16,7 @@ import java.util.concurrent.atomic.AtomicBoolean
  * TV'deki alıcıyı (Sunucu) ağ üzerinden ADB ile başlatır, sonra Hid'i ona bağlar.
  * ADB oturumu açık kaldıkça alıcı yaşar; uygulama kapanınca alıcı da kapanır.
  */
-class TvBaglanti(private val ctx: Context, private val hid: Hid, private val durum: (String) -> Unit, private val olmadi: () -> Unit) {
+class TvBaglanti(private val ctx: Context, private val hid: Hid, private val durum: (String) -> Unit, private val olmadi: () -> Unit, private val uygulamalar: () -> Unit) {
     private val ayar = ctx.getSharedPreferences("tv", 0)
     private val mesgul = AtomicBoolean(false)
     private var adb: Dadb? = null
@@ -25,7 +25,7 @@ class TvBaglanti(private val ctx: Context, private val hid: Hid, private val dur
         if (hid.wifiCanli() || !mesgul.compareAndSet(false, true)) return
         Thread({
             try { kur() }
-            catch (e: Exception) { Log.w(Hid.TAG, "wifi kurulum", e); kapat(); durum("Wi-Fi olmadı: ${e.message ?: e.javaClass.simpleName}"); olmadi() }
+            catch (e: Exception) { Log.w(Hid.TAG, "wifi kurulum", e); kapat(); durum(e.message ?: "Bağlanamadı"); olmadi() }
             finally { mesgul.set(false) }
         }, "tv-kur").start()
     }
@@ -39,7 +39,7 @@ class TvBaglanti(private val ctx: Context, private val hid: Hid, private val dur
 
         val ozel = File(ctx.filesDir, "adbkey"); val acikAnahtar = File(ctx.filesDir, "adbkey.pub")
         if (!ozel.exists() || !acikAnahtar.exists()) AdbKeyPair.generate(ozel, acikAnahtar)
-        durum("TV'ye bağlanıyor… (TV'de izin sorarsa onayla)")
+        durum("Bağlanıyor… TV sorarsa onayla")
         val a = Dadb.create(ip, ADB, AdbKeyPair.read(ozel, acikAnahtar), 3000, 60_000).also { adb = it }
 
         // Alıcı bu uygulamanın kendi APK'sinden çalışır; yalnızca sürüm değişince kopyalanır
@@ -64,6 +64,9 @@ class TvBaglanti(private val ctx: Context, private val hid: Hid, private val dur
         }
         hid.wifiBaglan(ip, hazir.find(cikti)!!.groupValues[1].toInt(), anahtar)
         ayar.edit().putString("ip", ip).apply()
+        // TV'de kurulu uygulamalar kısayol satırını doldurur
+        runCatching { a.shell("cmd package query-activities --brief -a android.intent.action.MAIN -c android.intent.category.LEANBACK_LAUNCHER").output.lines().map { it.trim() }.filter { Regex("[A-Za-z0-9_.]+/[A-Za-z0-9_.$]+").matches(it) }.toSet() }
+            .getOrNull()?.takeIf { it.isNotEmpty() && it != ayar.getStringSet("uyg", null) }?.let { ayar.edit().putStringSet("uyg", it).apply(); uygulamalar() }
     }
 
     private fun acik(ip: String) = runCatching { java.net.Socket().use { it.connect(java.net.InetSocketAddress(ip, ADB), 1500) } }.isSuccess

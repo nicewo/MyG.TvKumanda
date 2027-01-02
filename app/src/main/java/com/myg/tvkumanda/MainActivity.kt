@@ -345,7 +345,9 @@ class MainActivity : Activity(), SensorEventListener, Yuzey.Isler {
         fun anahtar(ad: String, k: String) = addView(@Suppress("DEPRECATION") Switch(context).apply { text = ad; textSize = 15f; setTextColor(Color.WHITE); isChecked = ayar.getBoolean(k, true); setOnCheckedChangeListener { _, b -> ayar.edit().putBoolean(k, b).apply(); ayarOku() } }, LinearLayout.LayoutParams(-1, dp(46)))
         kaydir("Dokunmatik hızı", "dokunma", 30, 250, dokunma.hiz, "%"); kaydir("Hava faresi hızı", "hava", 30, 250, hava.hiz, "%"); kaydir("Direksiyonun tam kırıldığı açı", "aci", 20, 90, teker.aci, "")
         anahtar("TV'de yazı kutusu açılınca klavyeyi aç", "otoYazi"); anahtar("Telefonun ses tuşları TV'yi ayarlasın", "sesTusu"); anahtar("Tuşlarda titreşim", "titresim"); anahtar("Sağda kaydırma şeridi", "serit")
-        addView(satirYazi("Güncelleme denetle", "Kurulu sürüm 1.0.${Guncelleyici.kurulu(this@MainActivity)}") { d.dismiss(); Guncelleyici.denetle(this@MainActivity, true) })
+        val surum = "Kurulu sürüm 1.0.${Guncelleyici.kurulu(this@MainActivity)}"
+        if (BuildConfig.SITE_SURUMU) addView(satirYazi("Güncelleme denetle", surum) { d.dismiss(); Guncelleyici.denetle(this@MainActivity, true) })
+        else addView(TextView(context).apply { text = surum; textSize = 13f; setTextColor(Color.LTGRAY) }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(12) })
     }
     private fun alttan(baslik: String, doldur: LinearLayout.(Dialog) -> Unit) {
         val d = Dialog(this); val ic = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(22), dp(18), dp(22), dp(22)); addView(TextView(context).apply { text = baslik; textSize = 19f; typeface = ORTA; setTextColor(Color.WHITE); setPadding(0, 0, 0, dp(6)) }); doldur(d) }

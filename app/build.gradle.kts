@@ -25,8 +25,24 @@ android {
             keyPassword = System.getenv("MYG_KEY_PASSWORD")
         }
     }
+    buildFeatures { buildConfig = true }
     // Anahtar yalnızca GitHub Actions'ta var; yerel derleme debug anahtarıyla imzalanır
-    buildTypes { release { signingConfig = signingConfigs.getByName(if (anahtar != null) "yayin" else "debug"); isMinifyEnabled = false } }
+    buildTypes {
+        debug { buildConfigField("boolean", "SITE_SURUMU", "true") }
+        release {
+            signingConfig = signingConfigs.getByName(if (anahtar != null) "yayin" else "debug"); isMinifyEnabled = false
+            buildConfigField("boolean", "SITE_SURUMU", "true")
+        }
+        // Play paketi (AAB): release ile aynı imza ve applicationId, kendini güncellemez
+        create("play") {
+            initWith(getByName("release"))
+            buildConfigField("boolean", "SITE_SURUMU", "false")
+        }
+    }
+    // Güncelleyici: site derlemelerinde src/site, play'de src/play içindeki boş karşılığı
+    sourceSets {
+        listOf("debug", "release").forEach { getByName(it).kotlin.directories.add("src/site/java") }
+    }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17

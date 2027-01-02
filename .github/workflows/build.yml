@@ -41,8 +41,16 @@ jobs:
           MYG_KEY_ALIAS: ${{ secrets.MYG_KEY_ALIAS }}
           MYG_KEY_PASSWORD: ${{ secrets.MYG_KEY_PASSWORD }}
         run: |
-          bash gradlew :app:assembleRelease --console=plain
+          bash gradlew :app:assembleRelease :app:bundlePlay --console=plain
           cp app/build/outputs/apk/release/app-release.apk myg-tv-kumanda.apk
+      # Play Console'a elle yüklenir; Release'e eklenmez
+      - name: Play paketi
+        if: steps.ks.outputs.var == '1'
+        uses: actions/upload-artifact@v4
+        with:
+          name: myg-tv-kumanda-play
+          path: app/build/outputs/bundle/play/app-play.aab
+          if-no-files-found: error
       - name: GitHub Release
         if: steps.ks.outputs.var == '1'
         env:

@@ -76,7 +76,7 @@ class MainActivity : Activity(), SensorEventListener, Yuzey.Isler {
         ayarOku()
         hid = Hid(this) { s -> runOnUiThread { durumYaz(s) } }
         hid.tvKlavye = { acik -> runOnUiThread { tvKlavye(acik) } }
-        tv = TvBaglanti(this, hid, { s -> runOnUiThread { durumYaz(s) } }, { runOnUiThread { if (btKayitli()) btBaslat() } }) { runOnUiThread { if (mod == 0 && yazi == null) modSec(0) } }
+        tv = TvBaglanti(this, hid, { s -> runOnUiThread { durumYaz(s) } }, { y -> runOnUiThread { if (btKayitli()) btBaslat() else if (y && !yardimAcildi && !isFinishing && !isDestroyed) { yardimAcildi = true; yardim() } } }) { runOnUiThread { if (mod == 0 && yazi == null) modSec(0) } }
         govde = FrameLayout(this).apply { clipChildren = false }
         ust = ustCubuk()
         altMenu = LinearLayout(this).apply { setPadding(dp(10), dp(4), dp(10), dp(6))
@@ -115,6 +115,26 @@ class MainActivity : Activity(), SensorEventListener, Yuzey.Isler {
         fun sec(ad: String, alt: String, f: () -> Unit) = addView(satirYazi(ad, alt) { d.dismiss(); f() })
         sec("Wi-Fi ile bağlan", "Önerilen: gecikmesiz, Türkçe yazı ve kısayollar çalışır") { btMod = false; hid.kes(); tv.baglan() }
         sec("Bluetooth ile bağlan", "Yedek: biraz gecikir, kısayol ve Türkçe harf yok") { tv.kapat(); if (btBaslat()) cihazSec() }
+        sec("TV adresini elle gir", "TV kendiliğinden bulunamıyorsa") { adresGir() }
+        sec("Nasıl bağlanırım?", "İlk kurulum adımları") { yardim() }
+    }
+    private fun adresGir() = alttan("TV adresi") { d ->
+        val giris = EditText(context).apply { setSingleLine(); inputType = InputType.TYPE_CLASS_PHONE; textSize = 19f; setTextColor(Color.WHITE); setHintTextColor(0x80FFFFFF.toInt()); hint = "192.168.1.20"; background = kutu(dp(16), 0xFF0E1730.toInt(), MAVI, dp(2)); setPadding(dp(16), 0, dp(16), 0) }
+        addView(giris, LinearLayout.LayoutParams(-1, dp(54)).apply { topMargin = dp(6) })
+        addView(satirYazi("Bağlan", "TV'de: Ayarlar > Ağ ve İnternet > bağlı ağ > IP adresi") {
+            val ip = TvBaglanti.yerelAdres(giris.text.toString())
+            if (ip == null) mesaj("Yerel ağ adresi gir (örnek: 192.168.1.20)")
+            else { btMod = false; hid.kes(); if (tv.baglan(ip)) d.dismiss() else mesaj("Bağlantı denemesi sürüyor, biraz sonra dene") }
+        })
+    }
+    private fun yardim() = alttan("Nasıl bağlanırım?") { _ ->
+        fun yaz(s: String, renk: Int = Color.WHITE, boy: Float = 14.5f) = addView(TextView(context).apply { text = s; textSize = boy; setTextColor(renk); setPadding(0, dp(8), 0, 0) })
+        yaz("1. TV ile telefon aynı ağda olsun.")
+        yaz("2. TV'de Ayarlar > Cihaz Tercihleri > Hakkında > Derleme numarası üstüne 7 kez bas.")
+        yaz("3. Geliştirici seçenekleri içinde USB/ağ hata ayıklamayı aç.")
+        yaz("4. Bağlanırken TV'de çıkan onay penceresinde izin ver.")
+        yaz("Menü adları TV'ye göre değişebilir. Bazı TV'lerde ağ üzerinden (5555) bağlantı hiç olmayabilir.", SOLUK, 12.5f)
+        yaz("Güvenlik: yalnız tanıdığın cihazı onayla, 5555 portunu internete açma. İşin bitince hata ayıklamayı kapatabilirsin.", SOLUK, 12.5f)
     }
     private fun btKayitli() = getPreferences(0).getString("mac", null) != null
     /** İzinler tamamsa Bluetooth yolunu açar. */
@@ -371,6 +391,8 @@ class MainActivity : Activity(), SensorEventListener, Yuzey.Isler {
     override fun onDestroy() { unregisterReceiver(alici); tv.kapat(); hid.kapat(); super.onDestroy() }
 
     companion object {
+        /** Yardım kendiliğinden oturum başına bir kez açılır. */
+        private var yardimAcildi = false
         val TV_SINIF = setOf(BluetoothClass.Device.AUDIO_VIDEO_VIDEO_MONITOR, BluetoothClass.Device.AUDIO_VIDEO_VIDEO_DISPLAY_AND_LOUDSPEAKER, BluetoothClass.Device.AUDIO_VIDEO_SET_TOP_BOX)
         private fun r(n: Long) = n.toInt()
         val BILINEN = linkedMapOf("com.google.android.youtube.tv" to ("YouTube" to r(0xFFC4161C)), "com.mygtech.orbit" to ("Orbit" to r(0xFF1766C9)), "com.netflix.ninja" to ("Netflix" to r(0xFF8F0A12)), "com.disney.disneyplus" to ("Disney+" to r(0xFF123A86)),

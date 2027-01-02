@@ -16,21 +16,26 @@ import java.util.concurrent.atomic.AtomicBoolean
  * TV'deki alıcıyı (Sunucu) ağ üzerinden ADB ile başlatır, sonra Hid'i ona bağlar.
  * ADB oturumu açık kaldıkça alıcı yaşar; uygulama kapanınca alıcı da kapanır.
  */
-class TvBaglanti(private val ctx: Context, private val hid: Hid, private val durum: (String) -> Unit, private val olmadi: () -> Unit, private val uygulamalar: () -> Unit) {
+class TvBaglanti(private val ctx: Context, private val hid: Hid, private val durum: (String) -> Unit, private val olmadi: (yardim: Boolean) -> Unit, private val uygulamalar: () -> Unit) {
     private val ayar = ctx.getSharedPreferences("tv", 0)
     private val mesgul = AtomicBoolean(false)
     private var adb: Dadb? = null
 
-    fun baglan() {
-        if (hid.wifiCanli() || !mesgul.compareAndSet(false, true)) return
+    /** TV'ye hiç ulaşılamadı: kurulum yardımı işe yarayabilir. */
+    private class Ulasilamadi(mesaj: String) : Exception(mesaj)
+
+    /** [elle] verilirse yalnız o adres denenir, açık bağlantı olsa da yenisi kurulur. Başka deneme sürüyorsa false. */
+    fun baglan(elle: String? = null): Boolean {
+        if ((elle == null && hid.wifiCanli()) || !mesgul.compareAndSet(false, true)) return false
         Thread({
-            try { kur() }
+            try { kur(elle) }
             catch (e: Exception) { hata(e) }
             finally { mesgul.set(false) }
         }, "tv-kur").start()
+        return true
     }
 
-    private fun hata(e: Exception) { Log.w(Hid.TAG, "wifi kurulum", e); kopar(); durum(e.message ?: "Bağlanamadı"); olmadi() }
+    private fun hata(e: Exception) { Log.w(Hid.TAG, "wifi kurulum", e); kopar(); durum(e.message ?: "Bağlanamadı"); olmadi(e is Ulasilamadi) }
 
     private val gucte = AtomicBoolean(false)
     @Volatile private var iptal = 0
@@ -76,12 +81,12 @@ class TvBaglanti(private val ctx: Context, private val hid: Hid, private val dur
         if (no == iptal) adb?.shell("input keyevent KEYCODE_WAKEUP") else kopar()
     }
 
-    private fun kur() {
+    private fun kur(elle: String? = null) {
         hid.wifiKapat(); runCatching { adb?.close() }; adb = null
         durum("TV aranıyor…")
         val kayitli = ayar.getString("ip", null)
-        val ip = kayitli?.takeIf { acik(it) } ?: ara() ?: error("TV bulunamadı (TV açık, aynı ağda mı?)")
-        check(acik(ip)) { "TV'de ağ üzerinden hata ayıklama kapalı" }
+        val ip = elle ?: kayitli?.takeIf { acik(it) } ?: ara() ?: throw Ulasilamadi("TV bulunamadı (TV açık, aynı ağda mı?)")
+        if (!acik(ip)) throw Ulasilamadi(if (elle == null) "TV'de ağ üzerinden hata ayıklama kapalı" else "$ip yanıt vermiyor: adres yanlış veya hata ayıklama kapalı")
 
         val ozel = File(ctx.filesDir, "adbkey"); val acikAnahtar = File(ctx.filesDir, "adbkey.pub")
         if (!ozel.exists() || !acikAnahtar.exists()) AdbKeyPair.generate(ozel, acikAnahtar)
@@ -148,5 +153,17 @@ class TvBaglanti(private val ctx: Context, private val hid: Hid, private val dur
 
     private fun kopar() { hid.wifiKapat(); val a = adb; adb = null; if (a != null) Thread { runCatching { a.close() } }.start() }
 
-    companion object { const val ADB = 5555; const val CIKIS = 3 }
+    companion object {
+        const val ADB = 5555; const val CIKIS = 3
+
+        /** Elle girilen adres: yalnız yerel ağdaki (10/8, 172.16/12, 192.168/16) IPv4 kabul edilir, yoksa null. */
+        fun yerelAdres(s: String): String? {
+            val t = s.trim()
+            // Baştaki sıfır bazı çözümleyicilerde sekizlik sayılır, kabul edilmez
+            if (!Regex("((0|[1-9][0-9]{0,2})\\.){3}(0|[1-9][0-9]{0,2})").matches(t)) return null
+            val (a, b, c, d) = t.split('.').map { it.toInt() }
+            if (listOf(a, b, c, d).any { it > 255 }) return null
+            return t.takeIf { a == 10 || (a == 172 && b in 16..31) || (a == 192 && b == 168) }
+        }
+    }
 }

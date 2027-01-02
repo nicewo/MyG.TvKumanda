@@ -13,7 +13,14 @@ Android telefonu Vestel Android TV için kumanda, hava faresi ve jiroskoplu oyun
 - **Bluetooth (yedek):** `BluetoothHidDevice`. Hat boşta 450 ms aralıklı sniff moduna geçtiği için tuşlar gecikir; uygulamadan engellenemiyor.
 
 ## Gerekenler
-- TV'de geliştirici seçeneklerinde ağ üzerinden hata ayıklama açık olmalı.
+- TV'de geliştirici seçeneklerinde ağ üzerinden hata ayıklama açık olmalı. İlk kurulum:
+  1. TV ile telefon aynı ağda olsun.
+  2. TV'de Ayarlar > Cihaz Tercihleri > Hakkında > Derleme numarası üstüne 7 kez bas.
+  3. Geliştirici seçenekleri içinde USB/ağ hata ayıklamayı aç.
+  4. Bağlanırken TV'de çıkan onay penceresinde izin ver.
+
+  Menü adları TV'ye göre değişebilir; bazı TV'lerde 5555 ağ bağlantısı hiç olmayabilir. Yalnız tanıdığın cihazı onayla, portu internete açma, işin bitince hata ayıklamayı kapatabilirsin.
+- TV kendiliğinden bulunamazsa uygulamada bağlantı penceresinden "TV adresini elle gir" (yalnız yerel ağ IPv4). Aynı yerdeki "Nasıl bağlanırım?" bu adımları gösterir.
 - TV eşleşmiş telefondan gelen HID bağlantısını reddederse (`Reject unexpected incoming HID Connection`) `tvbagla` bir kez TV'ye kurulup çalıştırılır:
   `adb shell am instrument -w --no-hidden-api-checks -e mac TELEFON_BT_MAC com.myg.tvbagla/.Bagla`
 
